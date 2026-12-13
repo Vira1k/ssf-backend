@@ -7,6 +7,7 @@ const prisma = require("../config/prisma");
 // ======================================
 
 const analyticsCache = new Map();
+const MAX_ANALYTICS_CACHE_ENTRIES = 100;
 
 const ANALYTICS_CACHE_DURATION =
     60 * 1000; // 60 seconds
@@ -212,10 +213,7 @@ exports.getAnalytics = async (
         const cacheKey =
             getCacheKey(req);
 
-        const cached =
-            analyticsCache.get(
-                cacheKey
-            );
+        const cached = role === "ADMIN" ? analyticsCache.get(cacheKey) : undefined;
 
 
         if (
@@ -1210,21 +1208,13 @@ exports.getAnalytics = async (
         // CACHE
         // ======================================
 
-        analyticsCache.set(
-
-            cacheKey,
-
-            {
-
-                time:
-                    Date.now(),
-
-                data:
-                    responseData
-
+        if (role === "ADMIN") {
+            for (const [key, entry] of analyticsCache) {
+                if (Date.now() - entry.time >= ANALYTICS_CACHE_DURATION) analyticsCache.delete(key);
             }
-
-        );
+            if (analyticsCache.size >= MAX_ANALYTICS_CACHE_ENTRIES) analyticsCache.delete(analyticsCache.keys().next().value);
+            analyticsCache.set(cacheKey, { time: Date.now(), data: responseData });
+        }
 
 
         return res.status(200).json(

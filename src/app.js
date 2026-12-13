@@ -1,5 +1,8 @@
 const express = require("express");
 const cors = require("cors");
+const prisma = require("./config/prisma");
+const auth = require("./middleware/auth.middleware");
+const adminOnly = (req, res, next) => req.user?.role === "ADMIN" ? next() : res.status(403).json({success:false,message:"Admin access required."});
 const notificationRoutes =
     require("./routes/notification.routes");
 
@@ -33,7 +36,13 @@ const app = express();
 // Middlewares
 // ==============================
 
+app.disable("x-powered-by");
 app.use(cors());
+app.use("/api", (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    res.set("X-Content-Type-Options", "nosniff");
+    next();
+});
 
 app.use(express.json());
 
@@ -53,11 +62,20 @@ app.get("/api/health", (req, res) => {
 
         success: true,
         message: "SSF Teaching Management System API Running 🚀",
-        version: "1.0.0",
+        version: "1.1.0",
         timestamp: new Date()
 
     });
 
+});
+
+app.get("/api/ready", async (req, res) => {
+    try {
+        await prisma.$queryRaw`SELECT 1`;
+        res.json({success:true, database:"ready"});
+    } catch {
+        res.status(503).json({success:false, database:"unavailable"});
+    }
 });
 
 // ==============================
@@ -91,7 +109,7 @@ app.use(
     announcementRoutes
 );
 // Admin
-app.use("/api/admin", adminRoutes);
+app.use("/api/admin", auth, adminOnly, adminRoutes);
 
 // Students
 app.use("/api/students", studentRoutes);

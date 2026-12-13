@@ -100,25 +100,29 @@ app.get("/", (req, res) => {
 // Authentication
 app.use("/api/auth", authRoutes);
 
+// All subsequent API routes require a valid active account.
+app.use("/api", auth);
+
 app.use(
     "/api/notifications",
     notificationRoutes
 );
 app.use(
     "/api/announcements",
+    (req, res, next) => req.method === "POST" ? adminOnly(req, res, next) : next(),
     announcementRoutes
 );
 // Admin
 app.use("/api/admin", auth, adminOnly, adminRoutes);
 
 // Students
-app.use("/api/students", studentRoutes);
+app.use("/api/students", (req, res, next) => ["GET", "HEAD", "OPTIONS"].includes(req.method) ? next() : adminOnly(req, res, next), studentRoutes);
 
 // Groups
-app.use("/api/groups", groupRoutes);
+app.use("/api/groups", (req, res, next) => ["GET", "HEAD", "OPTIONS"].includes(req.method) ? next() : adminOnly(req, res, next), groupRoutes);
 
 // Schedules
-app.use("/api/schedules", scheduleRoutes);
+app.use("/api/schedules", (req, res, next) => ["GET", "HEAD", "OPTIONS"].includes(req.method) ? next() : adminOnly(req, res, next), scheduleRoutes);
 
 // Volunteers
 app.use("/api/volunteers", volunteerRoutes);
@@ -133,7 +137,7 @@ app.use("/api/attendance", attendanceRoutes);
 app.use("/api/marks", marksRoutes);
 
 // Camps
-app.use("/api/camps", campRoutes);
+app.use("/api/camps", (req, res, next) => ["GET", "HEAD", "OPTIONS"].includes(req.method) ? next() : adminOnly(req, res, next), campRoutes);
 
 // Profile
 app.use("/api/profile", profileRoutes);

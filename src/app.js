@@ -1,5 +1,8 @@
 const express = require("express");
 const cors = require("cors");
+const prisma = require("./config/prisma");
+const auth = require("./middleware/auth.middleware");
+const adminOnly = (req, res, next) => req.user?.role === "ADMIN" ? next() : res.status(403).json({success:false,message:"Admin access required."});
 const notificationRoutes =
     require("./routes/notification.routes");
 
@@ -33,7 +36,13 @@ const app = express();
 // Middlewares
 // ==============================
 
+app.disable("x-powered-by");
 app.use(cors());
+app.use("/api", (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    res.set("X-Content-Type-Options", "nosniff");
+    next();
+});
 
 app.use(express.json());
 
@@ -53,11 +62,20 @@ app.get("/api/health", (req, res) => {
 
         success: true,
         message: "SSF Teaching Management System API Running 🚀",
-        version: "1.0.0",
+        version: "1.1.0",
         timestamp: new Date()
 
     });
 
+});
+
+app.get("/api/ready", async (req, res) => {
+    try {
+        await prisma.$queryRaw`SELECT 1`;
+        res.json({success:true, database:"ready"});
+    } catch {
+        res.status(503).json({success:false, database:"unavailable"});
+    }
 });
 
 // ==============================
@@ -82,25 +100,29 @@ app.get("/", (req, res) => {
 // Authentication
 app.use("/api/auth", authRoutes);
 
+// All subsequent API routes require a valid active account.
+app.use("/api", auth);
+
 app.use(
     "/api/notifications",
     notificationRoutes
 );
 app.use(
     "/api/announcements",
+    (req, res, next) => req.method === "POST" ? adminOnly(req, res, next) : next(),
     announcementRoutes
 );
 // Admin
-app.use("/api/admin", adminRoutes);
+app.use("/api/admin", auth, adminOnly, adminRoutes);
 
 // Students
-app.use("/api/students", studentRoutes);
+app.use("/api/students", (req, res, next) => ["GET", "HEAD", "OPTIONS"].includes(req.method) ? next() : adminOnly(req, res, next), studentRoutes);
 
 // Groups
-app.use("/api/groups", groupRoutes);
+app.use("/api/groups", (req, res, next) => ["GET", "HEAD", "OPTIONS"].includes(req.method) ? next() : adminOnly(req, res, next), groupRoutes);
 
 // Schedules
-app.use("/api/schedules", scheduleRoutes);
+app.use("/api/schedules", (req, res, next) => ["GET", "HEAD", "OPTIONS"].includes(req.method) ? next() : adminOnly(req, res, next), scheduleRoutes);
 
 // Volunteers
 app.use("/api/volunteers", volunteerRoutes);
@@ -115,7 +137,7 @@ app.use("/api/attendance", attendanceRoutes);
 app.use("/api/marks", marksRoutes);
 
 // Camps
-app.use("/api/camps", campRoutes);
+app.use("/api/camps", (req, res, next) => ["GET", "HEAD", "OPTIONS"].includes(req.method) ? next() : adminOnly(req, res, next), campRoutes);
 
 // Profile
 app.use("/api/profile", profileRoutes);

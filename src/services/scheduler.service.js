@@ -27,7 +27,8 @@ async function sendClassNotification(type){
         .toLocaleDateString(
             "en-US",
             {
-                weekday:"long"
+                weekday:"long",
+                timeZone:"Asia/Kolkata"
             }
         )
         .toUpperCase();
@@ -43,7 +44,9 @@ async function sendClassNotification(type){
 
                 teachingDay: dayName,
 
-                status:"ACTIVE"
+                status:"ACTIVE",
+                isHoliday:false,
+                volunteer:{isActive:true,status:"APPROVED"}
 
 
             },
